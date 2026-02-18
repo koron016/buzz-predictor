@@ -3,68 +3,1315 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>バズ予測ツール</title>
-  <style>/* 既存スタイルそのまま */</style>
+  <title>🚀 バズ予測ツール - SNS投稿バイラル分析</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #6C63FF;
+      --primary-dark: #574fd6;
+      --secondary: #FF6584;
+      --accent: #43E97B;
+      --accent2: #F7971E;
+      --bg: #0f0f1a;
+      --surface: #1a1a2e;
+      --surface2: #16213e;
+      --card: #1e1e3a;
+      --card-hover: #252550;
+      --text: #e8e8f0;
+      --text-muted: #8888aa;
+      --border: rgba(108,99,255,0.2);
+      --glow: rgba(108,99,255,0.4);
+      --success: #43E97B;
+      --warning: #F7971E;
+      --danger: #FF6584;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== BACKGROUND PARTICLES ===== */
+    #bg-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ===== LAYOUT ===== */
+    .app-wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 60px;
+    }
+
+    /* ===== HEADER ===== */
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+      padding-top: 20px;
+    }
+
+    .header .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+    }
+
+    .header h1 {
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 0%, var(--primary) 50%, var(--secondary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.2;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    /* ===== PLATFORM TABS ===== */
+    .platform-tabs {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .platform-tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border-radius: 30px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.25s ease;
+    }
+
+    .platform-tab:hover { border-color: var(--primary); color: var(--text); }
+
+    .platform-tab.active {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      border-color: var(--primary);
+      color: white;
+      box-shadow: 0 0 20px var(--glow);
+    }
+
+    .platform-tab .icon { font-size: 16px; }
+
+    /* ===== MAIN CARD ===== */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      transition: border-color 0.3s;
+    }
+
+    .card:hover { border-color: rgba(108,99,255,0.4); }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ===== INPUT AREA ===== */
+    .input-section { position: relative; }
+
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.7;
+      padding: 16px;
+      resize: vertical;
+      outline: none;
+      font-family: inherit;
+      transition: all 0.3s;
+    }
+
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(108,99,255,0.15);
+      background: #1a1a35;
+    }
+
+    textarea::placeholder { color: var(--text-muted); }
+
+    .char-count {
+      text-align: right;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      transition: color 0.3s;
+    }
+
+    .char-count.warn { color: var(--warning); }
+    .char-count.danger { color: var(--danger); }
+
+    /* ===== OPTIONS ROW ===== */
+    .options-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .option-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .option-group select,
+    .option-group input[type="time"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 13px;
+      padding: 9px 12px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.3s;
+    }
+
+    .option-group select:focus,
+    .option-group input[type="time"]:focus {
+      border-color: var(--primary);
+    }
+
+    /* ===== ANALYZE BUTTON ===== */
+    .btn-analyze {
+      width: 100%;
+      margin-top: 20px;
+      padding: 16px;
+      background: linear-gradient(135deg, var(--primary) 0%, #9b59b6 100%);
+      border: none;
+      border-radius: 14px;
+      color: white;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-analyze::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #9b59b6 0%, var(--primary) 100%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .btn-analyze:hover::before { opacity: 1; }
+    .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(108,99,255,0.5); }
+    .btn-analyze:active { transform: translateY(0); }
+
+    .btn-analyze .btn-inner {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-analyze.loading .btn-inner::after {
+      content: '';
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== SCORE DISPLAY ===== */
+    .score-section {
+      display: none;
+      animation: fadeUp 0.5s ease forwards;
+    }
+
+    .score-section.visible { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Viral Score Ring */
+    .score-hero {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      padding: 10px 0 24px;
+      flex-wrap: wrap;
+    }
+
+    .ring-container {
+      position: relative;
+      width: 140px;
+      height: 140px;
+    }
+
+    .ring-container svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track { fill: none; stroke: var(--surface2); stroke-width: 10; }
+
+    .ring-fill {
+      fill: none;
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 376;
+      stroke-dashoffset: 376;
+      transition: stroke-dashoffset 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .ring-label {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .ring-score {
+      font-size: 32px;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+
+    .ring-label small {
+      font-size: 10px;
+      color: var(--text-muted);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .score-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .stat-chip {
+      background: var(--surface2);
+      border-radius: 14px;
+      padding: 14px 18px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+
+    .stat-chip .val {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-chip .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* ===== DIMENSION BARS ===== */
+    .dimensions { display: flex; flex-direction: column; gap: 14px; }
+
+    .dim-row { }
+
+    .dim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 7px;
+    }
+
+    .dim-name {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dim-score-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .dim-bar-bg {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .dim-bar-fill {
+      height: 100%;
+      border-radius: 10px;
+      width: 0%;
+      transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* ===== CHART ===== */
+    .chart-wrapper {
+      position: relative;
+      height: 220px;
+    }
+
+    /* ===== TIPS ===== */
+    .tips-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .tip-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: var(--surface2);
+      border-radius: 12px;
+      padding: 12px 16px;
+      border-left: 3px solid var(--primary);
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .tip-item.positive { border-left-color: var(--success); }
+    .tip-item.warning  { border-left-color: var(--warning); }
+    .tip-item.negative { border-left-color: var(--danger); }
+
+    .tip-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+    .tip-text { font-size: 13px; line-height: 1.6; color: var(--text); }
+    .tip-text strong { color: white; }
+
+    /* ===== COMPARISON TABLE ===== */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .compare-cell {
+      background: var(--surface2);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+      border: 1px solid var(--border);
+      transition: all 0.3s;
+    }
+
+    .compare-cell:hover { border-color: var(--primary); transform: translateY(-2px); }
+
+    .compare-cell .plat-icon { font-size: 22px; margin-bottom: 6px; }
+    .compare-cell .plat-name { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+    .compare-cell .plat-score {
+      font-size: 20px;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .compare-cell .plat-label { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+    /* ===== BEST TIME BADGE ===== */
+    .time-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .time-badge {
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 30px;
+      padding: 7px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.3s;
+    }
+
+    .time-badge.best {
+      border-color: var(--success);
+      background: rgba(67,233,123,0.1);
+      color: var(--success);
+    }
+
+    /* ===== HISTORY ===== */
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      animation: fadeUp 0.3s ease;
+    }
+
+    .history-item .hist-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-right: 10px;
+    }
+
+    .history-item .hist-score {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .history-empty {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 20px;
+    }
+
+    /* ===== COPY BUTTON ===== */
+    .btn-copy {
+      padding: 8px 16px;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.25s;
+      font-weight: 600;
+    }
+
+    .btn-copy:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* ===== GRADE BADGE ===== */
+    .grade-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      font-size: 20px;
+      font-weight: 900;
+      border: 3px solid;
+    }
+
+    .grade-S { border-color: #FFD700; color: #FFD700; background: rgba(255,215,0,0.1); }
+    .grade-A { border-color: var(--success); color: var(--success); background: rgba(67,233,123,0.1); }
+    .grade-B { border-color: var(--primary); color: var(--primary); background: rgba(108,99,255,0.1); }
+    .grade-C { border-color: var(--warning); color: var(--warning); background: rgba(247,151,30,0.1); }
+    .grade-D { border-color: var(--danger); color: var(--danger); background: rgba(255,101,132,0.1); }
+
+    /* ===== DIVIDER ===== */
+    .section-divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 28px 0;
+    }
+
+    /* ===== FOOTER ===== */
+    .footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-top: 40px;
+      padding-bottom: 20px;
+    }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 540px) {
+      .options-row { grid-template-columns: 1fr; }
+      .score-hero { flex-direction: column; gap: 20px; }
+      .score-stats { grid-template-columns: repeat(2, 1fr); }
+      .compare-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ===== SCROLLBAR ===== */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 4px; }
+
+    /* ===== TOAST ===== */
+    #toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--card);
+      border: 1px solid var(--primary);
+      border-radius: 30px;
+      padding: 10px 24px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
 </head>
 <body>
-  <div class="container">
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="app-wrapper">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="badge">✦ AI Viral Predictor</div>
     <h1>🚀 バズ予測ツール</h1>
-    <input id="text" placeholder="投稿を入力してください...">
-    <button onclick="predict()">予測する</button>
-    <p id="result"></p>
+    <p>SNS投稿のバイラルポテンシャルをAIが多次元分析</p>
   </div>
 
-  <script>
-    const BEARER_TOKEN = "AAAAAAAAAAAAAAAAAAAAAMaizwEAAAAAtatXubBvuPNZEyzetE3FuKdyFlg=hDNkdxgrVDonzjkifrbPDaqjURysV0o0OAhZwpSmJ9Bk1X31QT";
+  <!-- PLATFORM SELECTOR -->
+  <div class="platform-tabs">
+    <button class="platform-tab active" data-platform="twitter" onclick="selectPlatform('twitter', this)">
+      <span class="icon">𝕏</span> Twitter/X
+    </button>
+    <button class="platform-tab" data-platform="instagram" onclick="selectPlatform('instagram', this)">
+      <span class="icon">📸</span> Instagram
+    </button>
+    <button class="platform-tab" data-platform="tiktok" onclick="selectPlatform('tiktok', this)">
+      <span class="icon">🎵</span> TikTok
+    </button>
+    <button class="platform-tab" data-platform="threads" onclick="selectPlatform('threads', this)">
+      <span class="icon">🧵</span> Threads
+    </button>
+  </div>
 
-    async function fetchTrends() {
-      try {
-        const response = await fetch("https://api.twitter.com/2/tweets/search/recent?query=lang:ja -is:retweet&tweet.fields=public_metrics", {
-          headers: {
-            "Authorization": `Bearer ${BEARER_TOKEN}`
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTPエラー: ${response.status}`);
+  <!-- INPUT CARD -->
+  <div class="card">
+    <div class="card-title">✏️ 投稿内容を入力</div>
+    <div class="input-section">
+      <textarea
+        id="post-input"
+        placeholder="投稿テキストをここに入力してください...&#10;&#10;例：今日の夕焼けが綺麗すぎた🌅 #sunset #東京 #写真好きと繋がりたい"
+        oninput="updateCharCount()"
+        onkeydown="handleKeyDown(event)"
+      ></textarea>
+      <div class="char-count" id="char-count">0 / 280文字</div>
+    </div>
+
+    <div class="options-row">
+      <div class="option-group">
+        <label>📅 投稿予定時刻</label>
+        <input type="time" id="post-time" value="19:00">
+      </div>
+      <div class="option-group">
+        <label>👥 フォロワー数</label>
+        <select id="follower-count">
+          <option value="100">〜100人</option>
+          <option value="500">〜500人</option>
+          <option value="1000">〜1,000人</option>
+          <option value="5000" selected>〜5,000人</option>
+          <option value="10000">〜10,000人</option>
+          <option value="50000">〜50,000人</option>
+          <option value="100000">10万人以上</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-analyze" id="analyze-btn" onclick="analyzePost()">
+      <div class="btn-inner" id="btn-inner">
+        <span>🔮</span><span>バズ予測を実行する</span>
+      </div>
+    </button>
+  </div>
+
+  <!-- RESULTS SECTION -->
+  <div class="score-section" id="score-section">
+
+    <!-- VIRAL SCORE -->
+    <div class="card">
+      <div class="card-title">🏆 バイラルスコア</div>
+      <div class="score-hero">
+        <div class="ring-container">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-track" cx="60" cy="60" r="54"/>
+            <circle class="ring-fill" id="score-ring" cx="60" cy="60" r="54"/>
+          </svg>
+          <div class="ring-label">
+            <div class="ring-score" id="ring-score-val">0</div>
+            <small>/ 100</small>
+          </div>
+        </div>
+
+        <div class="score-stats">
+          <div class="stat-chip">
+            <div class="val" id="likes-val" style="color: var(--secondary)">—</div>
+            <div class="lbl">❤️ 予測いいね</div>
+          </div>
+          <div class="stat-chip">
+            <div class="val" id="rt-val" style="color: var(--primary)">—</div>
+            <div class="lbl">🔁 予測RT数</div>
+          </div>
+          <div class="stat-chip">
+            <div class="val" id="reach-val" style="color: var(--accent)">—</div>
+            <div class="lbl">👁️ 推定リーチ</div>
+          </div>
+          <div class="stat-chip" id="grade-chip">
+            <div class="val" id="grade-val">—</div>
+            <div class="lbl">🎖️ バズ等級</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIMENSION ANALYSIS -->
+    <div class="card">
+      <div class="card-title">📊 多次元スコア分析</div>
+      <div class="dimensions" id="dimensions-list"></div>
+      <div style="margin-top: 24px;">
+        <div class="chart-wrapper">
+          <canvas id="radar-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- IMPROVEMENT TIPS -->
+    <div class="card">
+      <div class="card-title">💡 改善アドバイス</div>
+      <div class="tips-list" id="tips-list"></div>
+    </div>
+
+    <!-- BEST POST TIME -->
+    <div class="card">
+      <div class="card-title">🕐 投稿ベストタイム</div>
+      <div class="time-badges" id="time-badges"></div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-top: 14px;" id="time-advice"></p>
+    </div>
+
+    <!-- PLATFORM COMPARISON -->
+    <div class="card">
+      <div class="card-title">📱 プラットフォーム別予測</div>
+      <div class="compare-grid" id="compare-grid"></div>
+    </div>
+
+    <!-- HISTORY CHART -->
+    <div class="card">
+      <div class="card-title">📈 分析履歴</div>
+      <div style="height: 180px; margin-bottom: 20px;">
+        <canvas id="history-chart"></canvas>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </div>
+
+  </div>
+  <!-- /RESULTS -->
+
+  <!-- HISTORY CARD (empty state) -->
+  <div class="card" id="empty-history-card">
+    <div class="card-title">📝 使い方</div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="tip-item positive">
+        <div class="tip-icon">1️⃣</div>
+        <div class="tip-text"><strong>プラットフォームを選択</strong>して、分析したいSNSを指定します。</div>
+      </div>
+      <div class="tip-item positive">
+        <div class="tip-icon">2️⃣</div>
+        <div class="tip-text"><strong>投稿テキストを入力</strong>。ハッシュタグや絵文字も含めてください。</div>
+      </div>
+      <div class="tip-item positive">
+        <div class="tip-icon">3️⃣</div>
+        <div class="tip-text"><strong>投稿時刻・フォロワー数</strong>を設定して精度を上げましょう。</div>
+      </div>
+      <div class="tip-item positive">
+        <div class="tip-icon">4️⃣</div>
+        <div class="tip-text"><strong>「バズ予測を実行する」</strong>を押して分析結果を確認！</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app-wrapper -->
+
+<div class="footer">
+  🚀 バズ予測ツール — AI Viral Analyzer v2.0<br>
+  <span style="font-size: 10px;">※ 予測はアルゴリズムによる推定値です</span>
+</div>
+
+<div id="toast">✅ コピーしました！</div>
+
+<script>
+// =============================================
+//  CONFIG
+// =============================================
+const PLATFORMS = {
+  twitter:   { name: 'Twitter/X',   icon: '𝕏',  charLimit: 280,  multiplier: 1.0  },
+  instagram: { name: 'Instagram',   icon: '📸', charLimit: 2200, multiplier: 1.2  },
+  tiktok:    { name: 'TikTok',      icon: '🎵', charLimit: 2200, multiplier: 1.4  },
+  threads:   { name: 'Threads',     icon: '🧵', charLimit: 500,  multiplier: 0.85 },
+};
+
+let currentPlatform = 'twitter';
+let radarChart = null;
+let historyChart = null;
+let analysisHistory = JSON.parse(localStorage.getItem('buzzHistory') || '[]');
+
+// =============================================
+//  BACKGROUND PARTICLES
+// =============================================
+(function initParticles() {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let W, H;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function createParticle() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.5 + 0.4,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      alpha: Math.random() * 0.5 + 0.1,
+    };
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  for (let i = 0; i < 80; i++) particles.push(createParticle());
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    particles.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(108,99,255,${p.alpha})`;
+      ctx.fill();
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// =============================================
+//  PLATFORM SELECT
+// =============================================
+function selectPlatform(p, el) {
+  currentPlatform = p;
+  document.querySelectorAll('.platform-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  updateCharCount();
+}
+
+// =============================================
+//  CHAR COUNT
+// =============================================
+function updateCharCount() {
+  const text = document.getElementById('post-input').value;
+  const limit = PLATFORMS[currentPlatform].charLimit;
+  const el = document.getElementById('char-count');
+  el.textContent = `${text.length} / ${limit}文字`;
+  el.className = 'char-count';
+  if (text.length > limit * 0.9) el.classList.add('warn');
+  if (text.length > limit)       el.classList.add('danger');
+}
+
+function handleKeyDown(e) {
+  if (e.key === 'Enter' && e.ctrlKey) analyzePost();
+}
+
+// =============================================
+//  MAIN ANALYSIS ENGINE
+// =============================================
+function analyzePost() {
+  const text   = document.getElementById('post-input').value.trim();
+  const time   = document.getElementById('post-time').value;
+  const followers = parseInt(document.getElementById('follower-count').value);
+
+  if (!text) {
+    showToast('⚠️ 投稿テキストを入力してください');
+    document.getElementById('post-input').focus();
+    return;
+  }
+
+  // Loading state
+  const btn = document.getElementById('analyze-btn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  document.getElementById('btn-inner').innerHTML = '<span>分析中...</span>';
+
+  setTimeout(() => {
+    const result = computeScore(text, time, followers);
+    displayResults(result, text);
+    saveHistory(text, result);
+
+    btn.classList.remove('loading');
+    btn.disabled = false;
+    document.getElementById('btn-inner').innerHTML = '<span>🔮</span><span>バズ予測を実行する</span>';
+
+    document.getElementById('empty-history-card').style.display = 'none';
+    document.getElementById('score-section').classList.add('visible');
+    document.getElementById('score-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 900);
+}
+
+// =============================================
+//  SCORING ENGINE
+// =============================================
+function computeScore(text, time, followers) {
+  const p = PLATFORMS[currentPlatform];
+  const dims = {};
+
+  // ---- 1. HOOK STRENGTH (引き付け力) ----
+  let hook = 30;
+  const hookWords = ['衝撃','驚','え？','なんで','信じられ','まじか','やばい','絶対','必見','知らないと損','秘密','ついに','速報','緊急','独自'];
+  const hookEmoji = /[🔥💥🎉😱🤯💯⚡🚀💡🌟✨🎯]/u;
+  if (hookEmoji.test(text)) hook += 20;
+  hookWords.forEach(w => { if (text.includes(w)) hook += 8; });
+  if (text.endsWith('！') || text.endsWith('!') || text.endsWith('？') || text.endsWith('?')) hook += 10;
+  dims.hook = Math.min(hook, 100);
+
+  // ---- 2. HASHTAG SCORE (ハッシュタグ) ----
+  const hashMatches = text.match(/#[^\s#]+/g) || [];
+  const hashCount = hashMatches.length;
+  let hashScore = 0;
+  if (hashCount === 0) hashScore = 10;
+  else if (hashCount <= 3) hashScore = 80 + hashCount * 6;
+  else if (hashCount <= 6) hashScore = 70;
+  else if (hashCount <= 10) hashScore = 50;
+  else hashScore = 30;
+  dims.hashtag = Math.min(hashScore, 100);
+
+  // ---- 3. EMOTION SCORE (感情・共感) ----
+  let emo = 20;
+  const posWords = ['嬉し','楽し','ありがとう','感動','最高','大好き','幸せ','素晴らしい','感謝'];
+  const negWords = ['辛い','悲し','怒','悔し','ショック','落ち込','切ない'];
+  const emojiCount = (text.match(/[\u{1F300}-\u{1FFFF}]/gu) || []).length;
+  posWords.forEach(w => { if (text.includes(w)) emo += 10; });
+  negWords.forEach(w => { if (text.includes(w)) emo += 7; });
+  emo += Math.min(emojiCount * 5, 25);
+  dims.emotion = Math.min(emo, 100);
+
+  // ---- 4. READABILITY (読みやすさ) ----
+  let read = 50;
+  const len = text.length;
+  const limit = p.charLimit;
+  if (len < 10) read = 20;
+  else if (len < 30) read += 10;
+  else if (len <= limit * 0.6) read += 25;
+  else if (len <= limit * 0.9) read += 10;
+  else read -= 20;
+  if (text.includes('\n')) read += 10;
+  const hasURL = /https?:\/\//i.test(text);
+  if (!hasURL) read += 10;
+  dims.readability = Math.min(Math.max(read, 0), 100);
+
+  // ---- 5. TREND BONUS (トレンドキーワード) ----
+  const trendWords = ['AI','ChatGPT','地震','桜','春','夏','冬','受験','新生活','節約','推し','コスパ','無料','プレゼント','給付','値上げ'];
+  let trend = 20;
+  trendWords.forEach(w => { if (text.includes(w)) trend += 12; });
+  dims.trend = Math.min(trend, 100);
+
+  // ---- 6. CALL TO ACTION ----
+  const ctaWords = ['RT','リツイート','シェア','フォロー','コメント','いいね','教えて','どう思う','あなたは','みんな','ぜひ'];
+  let cta = 20;
+  ctaWords.forEach(w => { if (text.includes(w)) cta += 15; });
+  dims.cta = Math.min(cta, 100);
+
+  // ---- COMPOSITE SCORE ----
+  const weights = { hook:0.25, hashtag:0.15, emotion:0.20, readability:0.15, trend:0.15, cta:0.10 };
+  let composite = 0;
+  Object.keys(weights).forEach(k => { composite += dims[k] * weights[k]; });
+  composite = Math.round(composite * p.multiplier);
+  composite = Math.min(Math.max(composite, 5), 100);
+
+  // ---- ESTIMATE LIKES / RT ----
+  const base = followers * 0.01;
+  const likes = Math.round(base * (composite / 50) * (1 + Math.random() * 0.3));
+  const rts   = Math.round(likes * 0.18 * (1 + Math.random() * 0.2));
+  const reach = Math.round((likes + rts * 3) * (1 + Math.random() * 0.5) * 10);
+
+  // ---- GRADE ----
+  let grade = 'D';
+  if (composite >= 85) grade = 'S';
+  else if (composite >= 70) grade = 'A';
+  else if (composite >= 55) grade = 'B';
+  else if (composite >= 40) grade = 'C';
+
+  // ---- TIPS ----
+  const tips = generateTips(text, dims, hashCount, time);
+
+  // ---- BEST TIMES ----
+  const bestTimes = getBestTimes(currentPlatform);
+
+  // ---- PLATFORM COMPARE ----
+  const platformCompare = {};
+  Object.keys(PLATFORMS).forEach(plt => {
+    const m = PLATFORMS[plt].multiplier;
+    platformCompare[plt] = Math.min(Math.round(composite / p.multiplier * m), 100);
+  });
+
+  return { composite, dims, likes, rts, reach, grade, tips, bestTimes, platformCompare };
+}
+
+// =============================================
+//  TIP GENERATION
+// =============================================
+function generateTips(text, dims, hashCount, time) {
+  const tips = [];
+
+  if (dims.hook < 50)
+    tips.push({ type:'warning', icon:'💡', text:'<strong>冒頭に惹きつけるワード</strong>を追加しましょう。「衝撃」「え？」「まじか」などの感嘆詞や🔥などの絵文字が有効です。' });
+  else
+    tips.push({ type:'positive', icon:'✅', text:'<strong>フック（引き付け力）</strong>が高い投稿です！冒頭のインパクトは完璧。' });
+
+  if (hashCount === 0)
+    tips.push({ type:'negative', icon:'🏷️', text:'<strong>ハッシュタグが0個</strong>です。関連性の高いタグを2〜3個追加するとリーチが大幅アップします。' });
+  else if (hashCount > 10)
+    tips.push({ type:'warning', icon:'🏷️', text:`<strong>ハッシュタグが多すぎ（${hashCount}個）</strong>です。3〜5個に絞ると質の高いリーチを獲得できます。` });
+  else
+    tips.push({ type:'positive', icon:'✅', text:`<strong>ハッシュタグ ${hashCount}個</strong>がバランス良く設定されています。` });
+
+  if (dims.emotion < 40)
+    tips.push({ type:'warning', icon:'❤️', text:'<strong>感情・共感要素</strong>を加えましょう。絵文字や「嬉しい」「感動した」などの感情語がエンゲージメントを高めます。' });
+
+  if (dims.cta < 40)
+    tips.push({ type:'warning', icon:'📣', text:'<strong>CTA（行動喚起）</strong>を追加すると効果的です。「RTしてね」「どう思う？」「教えてください」など。' });
+  else
+    tips.push({ type:'positive', icon:'✅', text:'<strong>行動喚起ワード</strong>が含まれており、エンゲージメントが期待できます！' });
+
+  if (dims.trend > 60)
+    tips.push({ type:'positive', icon:'🔥', text:'<strong>トレンドキーワード</strong>を効果的に活用しています。タイムリーな話題は拡散力を高めます。' });
+
+  const [h] = time.split(':').map(Number);
+  if (h < 7 || h > 23)
+    tips.push({ type:'negative', icon:'🕐', text:'<strong>投稿時刻が深夜〜早朝</strong>です。19〜22時や7〜9時に投稿するとより多くのユーザーに届きます。' });
+
+  if (!text.includes('\n') && text.length > 80)
+    tips.push({ type:'warning', icon:'📝', text:'<strong>改行を入れる</strong>と読みやすさが向上し、スクロール中のユーザーの目を引きやすくなります。' });
+
+  return tips.slice(0, 5);
+}
+
+// =============================================
+//  BEST TIMES
+// =============================================
+function getBestTimes(platform) {
+  const times = {
+    twitter:   [{ t:'07:00', label:'通勤時間帯' }, { t:'12:00', label:'ランチタイム' }, { t:'19:00', label:'夕方帰宅', best:true }, { t:'21:00', label:'夜のくつろぎ時間' }],
+    instagram: [{ t:'08:00', label:'朝の確認タイム' }, { t:'12:00', label:'昼休み' }, { t:'19:00', label:'帰宅後', best:true }, { t:'21:00', label:'就寝前' }],
+    tiktok:    [{ t:'12:00', label:'ランチ' }, { t:'17:00', label:'放課後・退勤後', best:true }, { t:'21:00', label:'夜のリラックスタイム' }],
+    threads:   [{ t:'09:00', label:'朝のチェック' }, { t:'13:00', label:'昼', best:true }, { t:'20:00', label:'夜' }],
+  };
+  return times[platform] || times.twitter;
+}
+
+// =============================================
+//  DISPLAY RESULTS
+// =============================================
+function displayResults(result, text) {
+  const { composite, dims, likes, rts, reach, grade, tips, bestTimes, platformCompare } = result;
+
+  // Ring
+  const ring = document.getElementById('score-ring');
+  const circumference = 376;
+  const offset = circumference - (circumference * composite / 100);
+  const color = composite >= 70 ? '#43E97B' : composite >= 50 ? '#6C63FF' : composite >= 35 ? '#F7971E' : '#FF6584';
+  ring.style.stroke = color;
+  ring.style.strokeDasharray = circumference;
+  setTimeout(() => { ring.style.strokeDashoffset = offset; }, 100);
+
+  // Score counter animation
+  animateNumber('ring-score-val', 0, composite, 1000);
+
+  // Stats
+  document.getElementById('likes-val').textContent = formatNumber(likes);
+  document.getElementById('rt-val').textContent = formatNumber(rts);
+  document.getElementById('reach-val').textContent = formatNumber(reach);
+  const gradeEl = document.getElementById('grade-val');
+  gradeEl.textContent = grade;
+  gradeEl.className = `val grade-badge grade-${grade}`;
+
+  // Dimensions
+  const dimConfig = [
+    { key:'hook',        label:'フック力',       icon:'⚡', color:'#FF6584' },
+    { key:'hashtag',     label:'ハッシュタグ',   icon:'🏷️', color:'#6C63FF' },
+    { key:'emotion',     label:'感情・共感',     icon:'❤️', color:'#F7971E' },
+    { key:'readability', label:'読みやすさ',     icon:'📖', color:'#43E97B' },
+    { key:'trend',       label:'トレンド性',     icon:'🔥', color:'#FFD700' },
+    { key:'cta',         label:'行動喚起',       icon:'📣', color:'#B66DFF' },
+  ];
+
+  const dimList = document.getElementById('dimensions-list');
+  dimList.innerHTML = '';
+  dimConfig.forEach((d, i) => {
+    const score = dims[d.key];
+    const el = document.createElement('div');
+    el.className = 'dim-row';
+    el.style.animationDelay = `${i * 0.06}s`;
+    el.innerHTML = `
+      <div class="dim-header">
+        <div class="dim-name">${d.icon} ${d.label}</div>
+        <div class="dim-score-label" style="color:${d.color}">${score} pt</div>
+      </div>
+      <div class="dim-bar-bg">
+        <div class="dim-bar-fill" id="dim-bar-${d.key}" style="background: linear-gradient(90deg, ${d.color}88, ${d.color})"></div>
+      </div>`;
+    dimList.appendChild(el);
+    setTimeout(() => {
+      document.getElementById(`dim-bar-${d.key}`).style.width = `${score}%`;
+    }, 200 + i * 80);
+  });
+
+  // Radar Chart
+  if (radarChart) radarChart.destroy();
+  const radarCtx = document.getElementById('radar-chart').getContext('2d');
+  radarChart = new Chart(radarCtx, {
+    type: 'radar',
+    data: {
+      labels: dimConfig.map(d => d.label),
+      datasets: [{
+        label: 'バイラルスコア',
+        data: dimConfig.map(d => dims[d.key]),
+        backgroundColor: 'rgba(108,99,255,0.2)',
+        borderColor: '#6C63FF',
+        pointBackgroundColor: dimConfig.map(d => d.color),
+        pointRadius: 5,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { display: false, stepSize: 20 },
+          grid: { color: 'rgba(255,255,255,0.08)' },
+          angleLines: { color: 'rgba(255,255,255,0.08)' },
+          pointLabels: { color: '#8888aa', font: { size: 11 } },
         }
-        const data = await response.json();
-        console.log("APIレスポンス:", data); // デバッグ用
-        // 仮トレンド（実際はdataから抽出）
-        return ["#春休み", "#桜"];
-      } catch (error) {
-        console.error("トレンド取得エラー:", error);
-        return ["#春休み", "桜"];
       }
     }
+  });
 
-    async function predict() {
-      let text = document.getElementById("text").value;
-      let likes = 50;
-      let tips = "";
+  // Tips
+  const tipsList = document.getElementById('tips-list');
+  tipsList.innerHTML = '';
+  tips.forEach((tip, i) => {
+    const el = document.createElement('div');
+    el.className = `tip-item ${tip.type}`;
+    el.style.animationDelay = `${i * 0.08}s`;
+    el.innerHTML = `<div class="tip-icon">${tip.icon}</div><div class="tip-text">${tip.text}</div>`;
+    tipsList.appendChild(el);
+  });
 
-      if (!text) {
-        document.getElementById("result").innerHTML = "⚠️ 投稿を入力してください";
-        return;
+  // Best Times
+  const timeBadges = document.getElementById('time-badges');
+  timeBadges.innerHTML = '';
+  bestTimes.forEach(t => {
+    const el = document.createElement('div');
+    el.className = `time-badge${t.best ? ' best' : ''}`;
+    el.innerHTML = `${t.best ? '⭐' : '🕐'} <strong>${t.t}</strong> ${t.label}`;
+    timeBadges.appendChild(el);
+  });
+  document.getElementById('time-advice').textContent =
+    `${PLATFORMS[currentPlatform].name}では上記の時間帯に投稿するとエンゲージメントが最大化されます。特に⭐マークの時間帯がベストです。`;
+
+  // Platform Compare
+  const compareGrid = document.getElementById('compare-grid');
+  compareGrid.innerHTML = '';
+  Object.keys(PLATFORMS).forEach(plt => {
+    const s = platformCompare[plt];
+    const pl = PLATFORMS[plt];
+    const el = document.createElement('div');
+    el.className = 'compare-cell';
+    el.innerHTML = `
+      <div class="plat-icon">${pl.icon}</div>
+      <div class="plat-name">${pl.name}</div>
+      <div class="plat-score">${s}</div>
+      <div class="plat-label">/ 100 pt</div>`;
+    compareGrid.appendChild(el);
+  });
+
+  // History
+  renderHistory();
+}
+
+// =============================================
+//  HISTORY
+// =============================================
+function saveHistory(text, result) {
+  const entry = {
+    text: text.substring(0, 40) + (text.length > 40 ? '…' : ''),
+    score: result.composite,
+    likes: result.likes,
+    platform: currentPlatform,
+    time: new Date().toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit' }),
+  };
+  analysisHistory.unshift(entry);
+  if (analysisHistory.length > 10) analysisHistory.pop();
+  localStorage.setItem('buzzHistory', JSON.stringify(analysisHistory));
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (!analysisHistory.length) {
+    list.innerHTML = '<div class="history-empty">まだ分析履歴がありません</div>';
+    return;
+  }
+
+  // History line chart
+  if (historyChart) historyChart.destroy();
+  const hCtx = document.getElementById('history-chart').getContext('2d');
+  const recentN = Math.min(analysisHistory.length, 8);
+  const histData = analysisHistory.slice(0, recentN).reverse();
+  historyChart = new Chart(hCtx, {
+    type: 'line',
+    data: {
+      labels: histData.map((_, i) => `#${i+1}`),
+      datasets: [{
+        label: 'スコア',
+        data: histData.map(h => h.score),
+        borderColor: '#6C63FF',
+        backgroundColor: 'rgba(108,99,255,0.15)',
+        pointBackgroundColor: '#6C63FF',
+        pointRadius: 5,
+        tension: 0.4,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8888aa' } },
+        y: { min:0, max:100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8888aa' } },
       }
-
-      const trendingWords = await fetchTrends();
-      trendingWords.forEach(word => {
-        if (text.includes(word)) {
-          likes += 30;
-          tips += `トレンド「${word}」を活用してますね！ `;
-        }
-      });
-
-      if (text.includes("無料") || text.includes("プレゼント")) likes += 40;
-      if (text.length < 15) likes += 30;
-      if (text.includes("#")) likes += 15;
-      else tips += "ハッシュタグを加えるとバズりやすいですよ！";
-
-      let result = document.getElementById("result");
-      result.innerHTML = `🔥 予測いいね数: ${likes}<br>💡 改善提案: ${tips || "Good!"}`;
-      result.classList.remove("show");
-      setTimeout(() => result.classList.add("show"), 300);
     }
-  </script>
+  });
+
+  // List
+  list.innerHTML = '';
+  analysisHistory.slice(0, 6).forEach(h => {
+    const el = document.createElement('div');
+    el.className = 'history-item';
+    const scoreColor = h.score >= 70 ? 'var(--success)' : h.score >= 50 ? 'var(--primary)' : 'var(--warning)';
+    el.innerHTML = `
+      <div class="hist-text">${PLATFORMS[h.platform]?.icon || ''} ${h.text}</div>
+      <div class="hist-score" style="color: ${scoreColor}">${h.score} pt</div>`;
+    list.appendChild(el);
+  });
+}
+
+// =============================================
+//  UTILITIES
+// =============================================
+function animateNumber(id, from, to, duration) {
+  const el = document.getElementById(id);
+  const start = performance.now();
+  function step(now) {
+    const p = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * ease);
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function formatNumber(n) {
+  if (n >= 10000) return (n / 10000).toFixed(1) + '万';
+  if (n >= 1000)  return (n / 1000).toFixed(1) + 'K';
+  return n.toString();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// On load — render history if exists
+window.addEventListener('load', () => {
+  updateCharCount();
+  if (analysisHistory.length > 0) {
+    document.getElementById('empty-history-card').style.display = 'none';
+    document.getElementById('score-section').classList.add('visible');
+    renderHistory();
+  }
+});
+</script>
 </body>
 </html>
