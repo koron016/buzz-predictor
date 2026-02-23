@@ -1,0 +1,6 @@
+.env
+data/buzz.db
+data/buzz.log
+__pycache__/
+*.pyc
+.venv/
