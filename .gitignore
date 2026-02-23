@@ -1,6 +1,5 @@
-.env
-data/buzz.db
-data/buzz.log
-__pycache__/
-*.pyc
-.venv/
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.log

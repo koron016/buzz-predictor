@@ -1,0 +1,32 @@
+name = "buzz-predictor"
+main = "src/index.ts"
+compatibility_date = "2024-12-30"
+
+# D1 Database
+[[d1_databases]]
+binding = "DB"
+database_name = "buzz-db"
+database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"  # Replace after `wrangler d1 create buzz-db`
+
+# Secrets (set via `wrangler secret put <NAME>`)
+# TWITTER_API_KEY
+# TWITTER_API_SECRET
+# TWITTER_ACCESS_TOKEN
+# TWITTER_ACCESS_SECRET
+# TWITTER_BEARER_TOKEN
+# ANTHROPIC_API_KEY
+
+# Environment variables
+[vars]
+COMPETITOR_ACCOUNTS = "@account1,@account2"
+TARGET_TOPICS = "AI,副業,マーケティング"
+MAX_POSTS_PER_DAY = "4"
+
+# Cron Triggers — automated learning loop
+[triggers]
+crons = [
+  "0 22 * * *",   # 07:00 JST — full cycle (①→⑥)
+  "3 3 * * *",    # 12:00 JST — post queued tweets
+  "9 * * *",      # every 6h  — collect metrics
+  "0 14 * * *",   # 23:00 JST — improvement analysis
+]
