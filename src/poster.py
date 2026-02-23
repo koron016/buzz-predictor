@@ -24,9 +24,16 @@ def _get_client() -> tweepy.Client:
 
 def post_tweet(post: dict) -> str | None:
     """Post a single tweet. Returns the tweet ID or None on failure."""
-    client = _get_client()
     content = post["content"]
 
+    if Config.DRY_RUN:
+        import random
+        tweet_id = f"dry_{random.randint(1000000000, 9999999999)}"
+        db.mark_posted(post["id"], tweet_id)
+        logger.info("[DRY RUN] Simulated tweet %s: %s...", tweet_id, content[:40])
+        return tweet_id
+
+    client = _get_client()
     try:
         resp = client.create_tweet(text=content)
         tweet_id = str(resp.data["id"])
@@ -64,7 +71,7 @@ def post_all_scheduled() -> list[dict]:
         if tweet_id:
             posted.append({**post, "tweet_id": tweet_id})
         # Rate limit protection: wait between posts
-        if i < len(unposted) - 1:
+        if not Config.DRY_RUN and i < len(unposted) - 1:
             time.sleep(60)
 
     logger.info("Posted %d/%d tweets", len(posted), len(unposted))

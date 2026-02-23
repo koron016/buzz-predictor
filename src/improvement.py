@@ -62,6 +62,34 @@ def run_improvement() -> dict:
 - 捨てたもの: {json.dumps(prev['discarded'], ensure_ascii=False)}
 """
 
+    if Config.DRY_RUN:
+        logger.info("[DRY RUN] Using mock improvement analysis")
+        result = {
+            "insights": [
+                "煽り系の構文（provocative）が最もインプレッションが高い",
+                "箇条書き＋保存CTA の組み合わせがいいね率トップ",
+                "#ChatGPT, #AI副業 のキーワードが安定して伸びる",
+            ],
+            "discarded": [
+                "長文ストーリー形式はエンゲージメント率が低い",
+                "ハッシュタグ3個以上はリーチが下がる傾向",
+            ],
+            "improvements": [
+                "煽り+箇条書きのハイブリッド構文を試す",
+                "プロンプト系TipsとAI副業ネタを重点的に投稿",
+                "保存CTAを全投稿に入れる",
+                "投稿タイミングを12:00と21:00に集中させる",
+            ],
+            "best_syntax": "provocative",
+            "best_emotion": "urgency",
+            "best_cta": "save",
+            "summary": "煽り構文+保存CTAが最も効果的。ChatGPT/AI副業キーワードを軸に、具体的なTips型投稿を強化する。",
+        }
+        cycle = db.get_current_cycle()
+        db.save_analysis(cycle, result["insights"], result["improvements"], result["discarded"])
+        logger.info("Improvement analysis complete (cycle #%d)", cycle)
+        return result
+
     client = _get_claude()
     prompt = f"""あなたはX(Twitter)マーケティングの分析専門家です。
 以下の投稿パフォーマンスデータを分析し、次のサイクルの戦略を立ててください。

@@ -19,8 +19,32 @@ def _get_claude():
     return anthropic.Anthropic(api_key=Config.ANTHROPIC_API_KEY)
 
 
+def _mock_analyze(content: str) -> dict:
+    """Rule-based mock analysis for dry-run mode."""
+    import random
+    syntax = "bullet" if "\n" in content and ("・" in content or "①" in content or "1." in content) else \
+             "provocative" if "？" in content or "まだ" in content or "悲報" in content else \
+             "question" if "?" in content else \
+             "declarative"
+    emotion = "urgency" if "損" in content or "悲報" in content or "まだ" in content else \
+              "expectation" if "稼" in content or "最速" in content else \
+              "empathy" if "正直" in content or "99%" in content else \
+              "anxiety" if "知らない" in content else \
+              "humor"
+    return {
+        "syntax_type": syntax,
+        "emotion_type": emotion,
+        "info_granularity": "summary" if "①" in content or "1." in content else "opinion",
+        "has_cta": "フォロー" in content or "保存" in content or "リプ" in content,
+        "hook_strength": random.randint(6, 9),
+    }
+
+
 def analyze_post_attributes(content: str) -> dict:
     """Use Claude to classify a post's syntax, emotion, and information granularity."""
+    if Config.DRY_RUN:
+        return _mock_analyze(content)
+
     client = _get_claude()
 
     prompt = f"""以下のツイートを分析してください。JSON形式で回答してください。

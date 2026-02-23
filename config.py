@@ -38,5 +38,8 @@ class Config:
 
     MAX_POSTS_PER_DAY = int(os.getenv("MAX_POSTS_PER_DAY", "4"))
 
+    # Dry-run mode (set programmatically via CLI --dry-run)
+    DRY_RUN = False
+
     # Paths
     DB_PATH = os.path.join(os.path.dirname(__file__), "data", "buzz.db")

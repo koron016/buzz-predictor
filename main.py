@@ -141,6 +141,7 @@ def start_scheduler():
 
 def main():
     parser = argparse.ArgumentParser(description="Buzz Predictor - X automation pipeline")
+    parser.add_argument("--dry-run", action="store_true", help="Run with mock data (no API calls)")
     sub = parser.add_subparsers(dest="command")
 
     sub.add_parser("cycle", help="Run one full cycle (①→⑥)")
@@ -154,6 +155,10 @@ def main():
     sub.add_parser("init", help="Initialize database")
 
     args = parser.parse_args()
+
+    if args.dry_run:
+        Config.DRY_RUN = True
+        logger.info("*** DRY RUN MODE — using mock data, no API calls ***")
 
     # Always ensure DB exists
     db.init_db()

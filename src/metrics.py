@@ -23,6 +23,16 @@ def _get_client() -> tweepy.Client:
 
 def fetch_tweet_metrics(tweet_id: str) -> dict | None:
     """Fetch public metrics for a single tweet."""
+    if Config.DRY_RUN:
+        import random
+        return {
+            "impressions": random.randint(5000, 30000),
+            "likes": random.randint(80, 500),
+            "reposts": random.randint(20, 150),
+            "replies": random.randint(5, 40),
+            "profile_clicks": random.randint(10, 80),
+        }
+
     client = _get_client()
     try:
         resp = client.get_tweet(
