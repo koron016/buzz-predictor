@@ -1088,17 +1088,8 @@
     });
 
     // ─── Trend Fetch ───
-    async function fetchTrends() {
-      try {
-        const response = await fetch("https://api.twitter.com/2/tweets/search/recent?query=lang:ja -is:retweet&tweet.fields=public_metrics", {
-          headers: { "Authorization": "Bearer AAAAAAAAAAAAAAAAAAAAAMaizwEAAAAAtatXubBvuPNZEyzetE3FuKdyFlg=hDNkdxgrVDonzjkifrbPDaqjURysV0o0OAhZwpSmJ9Bk1X31QT" }
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        return ["#春休み", "#桜"];
-      } catch {
-        return ["#春休み", "#桜"];
-      }
+    function fetchTrends() {
+      return Promise.resolve(["#春休み", "#桜", "#新生活", "#キャンペーン"]);
     }
 
     // ─── Chart Instance ───
