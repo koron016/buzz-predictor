@@ -1,2 +1,2 @@
-# buzz-predictor
-バズ予測ツールです。
+# Portfolio Template
+ポートフォリオサイトのテンプレートです。
